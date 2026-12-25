@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Menu, X, ChevronDown, Phone, Mail } from "lucide-react";
+import { Menu, X, ChevronDown, Phone, Mail, Calendar } from "lucide-react";
+import { useConsultation } from "@/components/ConsultationModal";
 
 const navLinks = [
   { name: "Home", href: "/" },
@@ -26,6 +27,7 @@ export function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState<string | null>(null);
+  const { openModal } = useConsultation();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -140,10 +142,18 @@ export function Navbar() {
             </div>
 
             {/* CTA + Mobile Toggle */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => openModal("Project or Training Consultation", "SERVICE")}
+                className="hidden xl:inline-flex items-center gap-1.5 px-4 py-2 bg-accent hover:bg-accent-light text-primary-900 font-bold rounded-full transition-all duration-200 shadow-sm hover:shadow-md text-xs cursor-pointer"
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Schedule a Call</span>
+              </button>
               <Link
                 href="/login"
-                className="hidden md:inline-flex items-center px-4 py-2 text-sm font-semibold text-primary hover:text-primary-dark transition-colors rounded-lg hover:bg-primary-50"
+                className="hidden md:inline-flex items-center px-3.5 py-2 text-sm font-semibold text-primary hover:text-primary-dark transition-colors rounded-lg hover:bg-primary-50"
               >
                 Sign In
               </Link>
@@ -232,6 +242,17 @@ export function Navbar() {
                   Student Portal
                 </Link>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  openModal("Project or Training Consultation", "SERVICE");
+                }}
+                className="mt-2 w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent text-primary-900 font-bold rounded-lg hover:bg-accent-light transition-colors text-sm"
+              >
+                <Calendar className="w-4 h-4" />
+                <span>Schedule a Call</span>
+              </button>
             </div>
           </div>
         )}

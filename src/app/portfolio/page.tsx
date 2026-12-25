@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ScheduleCallButton } from "@/components/ConsultationModal";
+import { ClickableTechStackMarquee } from "@/components/ShowcaseSections";
 import {
   Briefcase,
   Layers,
@@ -418,15 +421,53 @@ const TESTIMONIALS = [
   },
 ];
 
+function PortfolioQuerySync({
+  onTechParam,
+  onProjectParam,
+}: {
+  onTechParam: (tech: string | null) => void;
+  onProjectParam: (projectId: string | null) => void;
+}) {
+  const searchParams = useSearchParams();
+  const tech = searchParams.get("tech");
+  const project = searchParams.get("project");
+
+  useEffect(() => {
+    onTechParam(tech);
+  }, [tech, onTechParam]);
+
+  useEffect(() => {
+    onProjectParam(project);
+  }, [project, onProjectParam]);
+
+  return null;
+}
+
 export default function PortfolioPage() {
   const [selectedCategory, setSelectedCategory] = useState<Category>("All");
+  const [selectedTech, setSelectedTech] = useState<string | null>(null);
   const [activeModalProject, setActiveModalProject] = useState<Project | null>(null);
 
-  // Filter projects based on selected category
-  const filteredProjects =
-    selectedCategory === "All"
-      ? PROJECTS
-      : PROJECTS.filter((p) => p.category === selectedCategory);
+  const handleTechParam = useCallback((tech: string | null) => {
+    setSelectedTech(tech);
+  }, []);
+
+  const handleProjectParam = useCallback((projectId: string | null) => {
+    if (!projectId) return;
+    const found = PROJECTS.find((p) => p.id === projectId);
+    if (found) setActiveModalProject(found);
+  }, []);
+
+  // Filter projects based on selected category and optional ?tech= query parameter
+  const filteredProjects = PROJECTS.filter((p) => {
+    const matchesCategory = selectedCategory === "All" || p.category === selectedCategory;
+    const matchesTech =
+      !selectedTech ||
+      p.techStack.some((t) => t.toLowerCase().includes(selectedTech.toLowerCase())) ||
+      p.category.toLowerCase().includes(selectedTech.toLowerCase()) ||
+      p.description.toLowerCase().includes(selectedTech.toLowerCase());
+    return matchesCategory && matchesTech;
+  });
 
   // Calculate count per category for tabs
   const getCategoryCount = (cat: Category) => {
@@ -436,6 +477,12 @@ export default function PortfolioPage() {
 
   return (
     <div className="min-h-screen bg-background">
+      <Suspense fallback={null}>
+        <PortfolioQuerySync
+          onTechParam={handleTechParam}
+          onProjectParam={handleProjectParam}
+        />
+      </Suspense>
       {/* 1. Page Header */}
       <section className="relative bg-hero-gradient text-white overflow-hidden py-16 sm:py-20 lg:py-24">
         {/* Decorative background grid and blurs */}
@@ -491,13 +538,26 @@ export default function PortfolioPage() {
                 Showing {filteredProjects.length}{" "}
                 {filteredProjects.length === 1 ? "project" : "projects"}{" "}
                 {selectedCategory !== "All" && `in ${selectedCategory}`}
+                {selectedTech && ` • Tech: ${selectedTech}`}
               </p>
             </div>
 
-            {/* Quick Summary Pill */}
-            <div className="hidden md:flex items-center gap-2 text-xs font-semibold text-primary bg-primary-50 px-3 py-1.5 rounded-lg border border-primary-100">
-              <Briefcase className="w-4 h-4 text-primary" />
-              <span>South Asia & International Clients</span>
+            <div className="flex items-center gap-2">
+              {selectedTech && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedTech(null)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-primary px-3 py-1.5 rounded-lg hover:bg-primary-dark transition-colors cursor-pointer"
+                >
+                  <span>Tech: {selectedTech}</span>
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {/* Quick Summary Pill */}
+              <div className="hidden md:flex items-center gap-2 text-xs font-semibold text-primary bg-primary-50 px-3 py-1.5 rounded-lg border border-primary-100">
+                <Briefcase className="w-4 h-4 text-primary" />
+                <span>South Asia &amp; International Clients</span>
+              </div>
             </div>
           </div>
 
@@ -674,10 +734,13 @@ export default function PortfolioPage() {
               We are constantly adding new client case studies in this category.
             </p>
             <button
-              onClick={() => setSelectedCategory("All")}
+              onClick={() => {
+                setSelectedCategory("All");
+                setSelectedTech(null);
+              }}
               className="px-4 py-2 bg-primary text-white text-sm font-semibold rounded-lg hover:bg-primary-dark transition-colors"
             >
-              Reset Category Filter
+              Reset All Filters
             </button>
           </div>
         )}
@@ -817,6 +880,9 @@ export default function PortfolioPage() {
         </div>
       </section>
 
+      {/* 5B. Clickable Tech Stack Marquee */}
+      <ClickableTechStackMarquee />
+
       {/* 6. CTA - Start Your Project */}
       <section className="bg-gradient-to-br from-primary-950 via-primary-900 to-primary text-white py-16 sm:py-20 relative overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(245,166,35,0.15),transparent_60%)]" />
@@ -839,20 +905,18 @@ export default function PortfolioPage() {
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <ScheduleCallButton
+              topic="Custom Software / Portfolio Solution Inquiry"
+              label="Get Free Technical Consultation"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 bg-accent text-primary-950 font-bold rounded-xl hover:bg-accent-light transition-all duration-200 shadow-xl shadow-accent/20 cursor-pointer"
+            />
+
             <Link
               href="/contact"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 bg-accent text-primary-950 font-bold rounded-xl hover:bg-accent-light transition-all duration-200 shadow-xl shadow-accent/20"
-            >
-              <span>Get Free Technical Consultation</span>
-              <ArrowRight className="w-5 h-5" />
-            </Link>
-
-            <a
-              href="tel:+8801700000000"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl border border-white/20 transition-all duration-200"
             >
-              <span>Speak with an Architect</span>
-            </a>
+              <span>Send Detailed Brief</span>
+            </Link>
           </div>
 
           {/* Quick perks footer */}

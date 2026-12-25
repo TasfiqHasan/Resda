@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback, Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Search,
   Filter,
@@ -308,12 +309,25 @@ const CATEGORIES = [
 
 const LEVELS = ["All", "Beginner", "Intermediate", "Advanced"];
 
+function CoursesQuerySync({ onSearch }: { onSearch: (q: string) => void }) {
+  const searchParams = useSearchParams();
+  const q = searchParams.get("search");
+  useEffect(() => {
+    if (q) onSearch(q);
+  }, [q, onSearch]);
+  return null;
+}
+
 export default function CoursesPage() {
   const [coursesList, setCoursesList] = useState<Course[]>(INITIAL_COURSES);
   const [hasLoadedMore, setHasLoadedMore] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedLevel, setSelectedLevel] = useState("All");
+
+  const handleQuerySearch = useCallback((q: string) => {
+    setSearchTerm(q);
+  }, []);
 
   // Fetch dynamic courses created via Admin Portal or API
   useEffect(() => {
@@ -441,6 +455,9 @@ export default function CoursesPage() {
 
   return (
     <div className="min-h-screen bg-background">
+      <Suspense fallback={null}>
+        <CoursesQuerySync onSearch={handleQuerySearch} />
+      </Suspense>
       {/* 1. Page Header: Purple Gradient Banner */}
       <section className="relative overflow-hidden bg-gradient-to-br from-primary-dark via-primary to-primary-light text-white py-16 md:py-24">
         {/* Decorative background glows */}

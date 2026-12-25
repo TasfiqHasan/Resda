@@ -31,6 +31,12 @@ import {
   Code2,
   Zap,
 } from "lucide-react";
+import { ScheduleCallButton } from "@/components/ConsultationModal";
+import {
+  ClickableTechStackMarquee,
+  InteractiveCaseStudies,
+  EnterpriseDeliveryMetrics,
+} from "@/components/ShowcaseSections";
 
 // Animated counter hook / component
 function AnimatedCounter({
@@ -799,12 +805,11 @@ export default function HomePage() {
                   <span>Explore All Services</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
-                <Link
-                  href="/contact"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-heading font-semibold text-sm transition-all duration-200"
-                >
-                  <span>Book Free Consultation</span>
-                </Link>
+                <ScheduleCallButton
+                  topic="Enterprise IT Services Consultation"
+                  label="Book Free Consultation"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-accent hover:bg-accent-light text-primary-900 font-bold text-sm transition-all duration-200 shadow-md shadow-accent/20 cursor-pointer"
+                />
               </div>
 
               {/* Free Consultation Callout Card */}
@@ -985,6 +990,13 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* =========================================================================
+          4B. CLICKABLE TECH STACK MARQUEE & INTERACTIVE CASE STUDIES & DELIVERY METRICS
+          ========================================================================= */}
+      <ClickableTechStackMarquee />
+      <InteractiveCaseStudies />
+      <EnterpriseDeliveryMetrics />
 
       {/* =========================================================================
           5. WHY CHOOSE RESDA (4 Feature Blocks: Expert Trainers, Hands-on Projects, Industry Certifications, Job Placement Support)

@@ -27,6 +27,11 @@ import {
   Layers,
   Check,
 } from "lucide-react";
+import { ScheduleCallButton } from "@/components/ConsultationModal";
+import {
+  ClickableTechStackMarquee,
+  EnterpriseDeliveryMetrics,
+} from "@/components/ShowcaseSections";
 
 export const metadata: Metadata = {
   title: "IT Services - Comprehensive Technology Solutions",
@@ -681,6 +686,10 @@ export default function ServicesPage() {
         </div>
       </section>
 
+      {/* 5B. Alternating Dark/Light Engineering Metrics, 4-Step Delivery & Clickable Tech Stack Marquee */}
+      <EnterpriseDeliveryMetrics />
+      <ClickableTechStackMarquee />
+
       {/* 6. CTA Section */}
       <section className="relative bg-hero-gradient text-white py-16 sm:py-20 lg:py-24 overflow-hidden">
         {/* Glow decoration */}
@@ -703,21 +712,19 @@ export default function ServicesPage() {
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <ScheduleCallButton
+              topic="IT Services Project Quote & Architecture Call"
+              label="Schedule a Strategy Call"
+              className="inline-flex items-center justify-center gap-2.5 w-full sm:w-auto px-8 py-4 rounded-xl bg-accent text-primary-dark font-bold text-base hover:bg-accent-light shadow-lg shadow-accent/25 hover:shadow-accent/40 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+            />
+
             <Link
               href="/contact"
-              className="inline-flex items-center justify-center gap-2.5 w-full sm:w-auto px-8 py-4 rounded-xl bg-accent text-primary-dark font-bold text-base hover:bg-accent-light shadow-lg shadow-accent/25 hover:shadow-accent/40 transition-all duration-200 hover:-translate-y-0.5"
-            >
-              <span>Get a Free Project Quote</span>
-              <ArrowRight className="w-5 h-5" />
-            </Link>
-
-            <a
-              href="tel:+8801700000000"
               className="inline-flex items-center justify-center gap-2.5 w-full sm:w-auto px-8 py-4 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-base backdrop-blur-xs border border-white/20 transition-all duration-200"
             >
-              <Phone className="w-5 h-5 text-accent" />
-              <span>Call Us: +880 1700-000000</span>
-            </a>
+              <span>Request Formal Quote</span>
+              <ArrowRight className="w-5 h-5 text-accent" />
+            </Link>
           </div>
 
           {/* Trust Guarantees */}
