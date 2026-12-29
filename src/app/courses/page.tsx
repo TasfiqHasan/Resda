@@ -380,16 +380,6 @@ export default function CoursesPage() {
     };
   }, []);
 
-  // Enrollment modal state
-  const [enrollingCourse, setEnrollingCourse] = useState<Course | null>(null);
-  const [enrollFormSuccess, setEnrollFormSuccess] = useState(false);
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    batch: "Weekend (Fri & Sat)",
-  });
-
   const filteredCourses = useMemo(() => {
     return coursesList.filter((course) => {
       // Category filter with smart sub-matching
@@ -433,24 +423,6 @@ export default function CoursesPage() {
     setSearchTerm("");
     setSelectedCategory("All");
     setSelectedLevel("All");
-  };
-
-  const handleEnrollSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setEnrollFormSuccess(true);
-    setTimeout(() => {
-      // Reset after 3 seconds
-      setTimeout(() => {
-        setEnrollingCourse(null);
-        setEnrollFormSuccess(false);
-        setFormData({
-          name: "",
-          email: "",
-          phone: "",
-          batch: "Weekend (Fri & Sat)",
-        });
-      }, 2500);
-    }, 100);
   };
 
   return (
@@ -837,16 +809,13 @@ export default function CoursesPage() {
                         <span>Syllabus</span>
                       </Link>
 
-                      <button
-                        onClick={() => {
-                          setEnrollingCourse(course);
-                          setEnrollFormSuccess(false);
-                        }}
-                        className="w-full bg-accent hover:bg-accent-light text-slate-900 font-bold py-3 px-3 rounded-xl transition-all shadow-sm hover:shadow flex items-center justify-center gap-1 cursor-pointer active:scale-[0.98] text-xs"
+                      <Link
+                        href={`/courses/${course.id}?enroll=true`}
+                        className="w-full bg-accent hover:bg-accent-light text-slate-900 font-bold py-3 px-3 rounded-xl transition-all shadow-sm hover:shadow flex items-center justify-center gap-1 active:scale-[0.98] text-xs"
                       >
                         <span>Enroll</span>
                         <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
+                      </Link>
                     </div>
                   </div>
                 </div>
@@ -1005,173 +974,6 @@ export default function CoursesPage() {
           </div>
         </div>
       </section>
-
-      {/* 6. Interactive Enrollment Modal */}
-      {enrollingCourse && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
-        >
-          <div className="bg-surface rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-primary-100 flex flex-col relative max-h-[90vh]">
-            {/* Modal Header */}
-            <div
-              className={`p-6 bg-gradient-to-r ${enrollingCourse.gradient} text-white relative`}
-            >
-              <button
-                onClick={() => setEnrollingCourse(null)}
-                className="absolute top-4 right-4 p-1.5 rounded-full bg-black/20 hover:bg-black/40 text-white transition-colors cursor-pointer"
-                aria-label="Close modal"
-              >
-                <X className="w-5 h-5" />
-              </button>
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-sm inline-block mb-2">
-                {enrollingCourse.category}
-              </span>
-              <h3 className="text-xl font-bold leading-tight">
-                {enrollingCourse.title}
-              </h3>
-              <p className="text-xs text-white/90 mt-1">
-                Instructor: {enrollingCourse.instructor.name} • {enrollingCourse.duration}
-              </p>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-6 overflow-y-auto">
-              {enrollFormSuccess ? (
-                <div className="text-center py-8">
-                  <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <CheckCircle2 className="w-10 h-10" />
-                  </div>
-                  <h4 className="text-xl font-bold text-heading mb-2">
-                    Enrollment Request Received!
-                  </h4>
-                  <p className="text-sm text-body mb-4">
-                    Thank you, <strong className="text-heading">{formData.name}</strong>.
-                    Our academic counselor will contact you via WhatsApp / Phone at{" "}
-                    <strong className="text-heading">{formData.phone}</strong> with
-                    admission instructions and batch schedule.
-                  </p>
-                  <div className="bg-primary-50 p-3 rounded-xl text-xs text-primary font-medium">
-                    Payment via bKash, Nagad, Rocket or Bank transfer will be collected
-                    upon admission confirmation.
-                  </div>
-                </div>
-              ) : (
-                <form onSubmit={handleEnrollSubmit} className="space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-primary-100 text-sm">
-                    <span className="text-body font-medium">Course Tuition:</span>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-xl font-extrabold text-primary">
-                        ৳{enrollingCourse.discountedPrice.toLocaleString()}
-                      </span>
-                      <span className="text-xs text-body line-through">
-                        ৳{enrollingCourse.originalPrice.toLocaleString()}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-heading mb-1.5">
-                      Full Name *
-                    </label>
-                    <input
-                      required
-                      type="text"
-                      value={formData.name}
-                      onChange={(e) =>
-                        setFormData({ ...formData, name: e.target.value })
-                      }
-                      placeholder="e.g. Md. Ashraful Islam"
-                      className="w-full px-3.5 py-2.5 bg-background border border-primary-100 rounded-xl text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-heading mb-1.5">
-                        Phone / WhatsApp *
-                      </label>
-                      <input
-                        required
-                        type="tel"
-                        value={formData.phone}
-                        onChange={(e) =>
-                          setFormData({ ...formData, phone: e.target.value })
-                        }
-                        placeholder="017XXXXXXXX"
-                        className="w-full px-3.5 py-2.5 bg-background border border-primary-100 rounded-xl text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-heading mb-1.5">
-                        Email Address *
-                      </label>
-                      <input
-                        required
-                        type="email"
-                        value={formData.email}
-                        onChange={(e) =>
-                          setFormData({ ...formData, email: e.target.value })
-                        }
-                        placeholder="you@example.com"
-                        className="w-full px-3.5 py-2.5 bg-background border border-primary-100 rounded-xl text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-heading mb-1.5">
-                      Preferred Batch Schedule
-                    </label>
-                    <select
-                      value={formData.batch}
-                      onChange={(e) =>
-                        setFormData({ ...formData, batch: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 bg-background border border-primary-100 rounded-xl text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all cursor-pointer font-medium"
-                    >
-                      <option value="Weekend (Fri & Sat)">
-                        Weekend Batch (Friday & Saturday evening)
-                      </option>
-                      <option value="Weekday Evening">
-                        Weekday Evening Batch (Mon & Wed 8:00 PM)
-                      </option>
-                      <option value="Flexible Self-Paced + Live Support">
-                        Self-Paced with Weekly Live Mentorship
-                      </option>
-                    </select>
-                  </div>
-
-                  <div className="bg-primary-50/70 p-3 rounded-xl text-[12px] text-body flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-                    <span>
-                      Seats are confirmed on a first-come, first-served basis. Payment
-                      details will be shared after short eligibility verification.
-                    </span>
-                  </div>
-
-                  <div className="pt-2 flex gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setEnrollingCourse(null)}
-                      className="flex-1 py-2.5 px-4 rounded-xl border border-primary-200 text-body hover:text-heading hover:bg-background text-sm font-semibold transition-colors"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="flex-1 py-2.5 px-4 rounded-xl bg-accent hover:bg-accent-light text-slate-900 font-bold text-sm transition-all shadow-sm"
-                    >
-                      Confirm Enrollment
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -20,7 +20,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { name, email, role, batch, phone } = body;
+    const { name, email, role, batch, phone, password } = body;
 
     if (!name || !email || !role) {
       return NextResponse.json(
@@ -29,9 +29,20 @@ export async function POST(req: Request) {
       );
     }
 
-    const newUser = await createUser({ name, email, role, batch, phone });
+    const newUser = await createUser({
+      name,
+      email,
+      role,
+      batch,
+      phone,
+      password,
+      rejectDuplicates: true,
+    });
     return NextResponse.json({ message: "User created successfully", user: newUser }, { status: 201 });
   } catch (error) {
+    if (error instanceof Error && error.message === "DUPLICATE_EMAIL") {
+      return NextResponse.json({ error: "A user with this email already exists" }, { status: 409 });
+    }
     console.error("Error creating user:", error);
     return NextResponse.json({ error: "Failed to create user" }, { status: 500 });
   }

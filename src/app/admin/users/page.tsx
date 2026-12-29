@@ -27,6 +27,7 @@ export default function AdminUsersPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [newRole, setNewRole] = useState<"STUDENT" | "INSTRUCTOR" | "ADMIN" | "CLIENT">("STUDENT");
   const [newBatch, setNewBatch] = useState("Batch WD-49");
   const [newPhone, setNewPhone] = useState("+880 1700-123456");
@@ -63,6 +64,7 @@ export default function AdminUsersPage() {
         body: JSON.stringify({
           name: newName,
           email: newEmail,
+          password: newPassword.trim() || undefined,
           role: newRole,
           batch: newBatch,
           phone: newPhone,
@@ -74,6 +76,7 @@ export default function AdminUsersPage() {
         setShowAddModal(false);
         setNewName("");
         setNewEmail("");
+        setNewPassword("");
       }
     } catch (err) {
       console.error("Failed to create user:", err);
@@ -350,6 +353,20 @@ export default function AdminUsersPage() {
                   value={newPhone}
                   onChange={(e) => setNewPhone(e.target.value)}
                   placeholder="e.g. +880 1712-345678"
+                  className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-accent"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Initial Sign-In Password (min 6 chars)
+                </label>
+                <input
+                  type="password"
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Leave blank for default (Password123!)"
                   className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-accent"
                 />
               </div>

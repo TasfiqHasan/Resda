@@ -3,8 +3,8 @@
 import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter, useSearchParams } from "next/navigation";
-import { signIn } from "next-auth/react";
+import { useSearchParams } from "next/navigation";
+import { signIn, getSession } from "next-auth/react";
 import {
   Lock,
   Mail,
@@ -12,36 +12,63 @@ import {
   Eye,
   EyeOff,
   AlertCircle,
-  CheckCircle2,
   ShieldCheck,
   GraduationCap,
-  Sparkles,
 } from "lucide-react";
 
+type LoginPortal = "STUDENT" | "ADMIN";
+
+function mapAuthError(code?: string | null, error?: string | null): string {
+  const key = code || error || "";
+  switch (key) {
+    case "ADMIN_ROLE_REQUIRED":
+      return "Access denied: This account does not have Administrator privileges. Switch to Student Sign In.";
+    case "USE_ADMIN_PORTAL":
+      return "Administrator accounts must sign in using the Admin Sign In tab.";
+    case "ACCOUNT_SUSPENDED":
+      return "Account is temporarily suspended. Please contact RESDA support.";
+    case "MISSING_FIELDS":
+      return "Please enter both your email address and password.";
+    case "INVALID_CREDENTIALS":
+    case "CredentialsSignin":
+      return "Invalid email or password. Please verify your credentials and try again.";
+    default:
+      return error && error !== "Configuration"
+        ? error
+        : "Sign in failed. Please check your credentials and try again.";
+  }
+}
+
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const urlError = searchParams.get("error");
+  const urlCode = searchParams.get("code");
   const callbackUrl = searchParams.get("callbackUrl");
 
-  const [email, setEmail] = useState("student@resda.org");
-  const [password, setPassword] = useState("Password123!");
+  const [portal, setPortal] = useState<LoginPortal>(() =>
+    callbackUrl?.startsWith("/admin") ? "ADMIN" : "STUDENT"
+  );
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (urlError) {
-      if (urlError === "CredentialsSignin") {
-        setError("Invalid credentials. Try using student@resda.org or admin@resda.org with Password123!");
-      } else if (urlError !== "Configuration") {
-        setError(urlError);
-      }
+    if (callbackUrl?.startsWith("/admin")) {
+      setPortal("ADMIN");
     }
-  }, [urlError]);
+  }, [callbackUrl]);
 
-  const setDemoCookie = (role: "student" | "admin") => {
-    document.cookie = `resda_demo_session=${role}; path=/; max-age=86400; SameSite=Lax`;
+  useEffect(() => {
+    if (urlError && urlError !== "Configuration") {
+      setError(mapAuthError(urlCode, urlError));
+    }
+  }, [urlError, urlCode]);
+
+  const handlePortalChange = (nextPortal: LoginPortal) => {
+    setPortal(nextPortal);
+    setError(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -49,56 +76,37 @@ function LoginForm() {
     setError(null);
     setLoading(true);
 
-    const targetRole = email.toLowerCase().includes("admin") ? "admin" : "student";
-    const destination = callbackUrl || (targetRole === "admin" ? "/admin" : "/dashboard");
-
-    // Always set demo cookie for instant preview resilience
-    setDemoCookie(targetRole);
-
-    // If it's the demo account credentials, redirect immediately
-    if (
-      (email.toLowerCase().includes("student") || email.toLowerCase().includes("admin")) &&
-      (password === "Password123!" || password === "password" || password.length >= 6)
-    ) {
-      window.location.href = destination;
-      return;
-    }
+    // Clear any stale legacy demo cookie so auth relies strictly on real session JWT
+    document.cookie = "resda_demo_session=; path=/; max-age=0";
 
     try {
       const res = await signIn("credentials", {
         redirect: false,
-        email,
+        email: email.trim(),
         password,
+        loginPortal: portal,
       });
 
-      if (!res?.error || res.error === "Configuration" || res.error.includes("Database")) {
-        window.location.href = destination;
-      } else {
-        setError(res.error || "Invalid email or password");
+      if (!res || res.error) {
+        setError(mapAuthError(res?.code, res?.error));
         setLoading(false);
+        return;
       }
+
+      const session = await getSession();
+      const verifiedRole = session?.user?.role;
+      const defaultDest = verifiedRole === "ADMIN" ? "/admin" : "/dashboard";
+      const safeDest =
+        callbackUrl && !callbackUrl.startsWith("/login") ? callbackUrl : defaultDest;
+
+      window.location.href = safeDest;
     } catch {
-      // Fallback for preview deployments
-      window.location.href = destination;
+      setError("Authentication request failed. Please try again.");
+      setLoading(false);
     }
   };
 
-  const handleQuickLogin = (role: "STUDENT" | "ADMIN") => {
-    setError(null);
-    setLoading(true);
-
-    const demoEmail = role === "ADMIN" ? "admin@resda.org" : "student@resda.org";
-    const demoPassword = "Password123!";
-    const targetRole = role === "ADMIN" ? "admin" : "student";
-    const destination = role === "ADMIN" ? "/admin" : "/dashboard";
-
-    setEmail(demoEmail);
-    setPassword(demoPassword);
-    setDemoCookie(targetRole);
-
-    // Instantly navigate without relying on external network or DB roundtrips
-    window.location.href = destination;
-  };
+  const isAdminTab = portal === "ADMIN";
 
   return (
     <div className="min-h-screen bg-background py-16 px-4 sm:px-6 lg:px-8 flex items-center justify-center relative overflow-hidden">
@@ -106,7 +114,7 @@ function LoginForm() {
       <div className="absolute top-1/4 -left-24 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-1/4 -right-24 w-96 h-96 bg-accent/10 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="max-w-md w-full space-y-8 relative z-10">
+      <div className="max-w-md w-full space-y-7 relative z-10">
         <div className="text-center">
           <Link href="/" className="inline-flex items-center gap-3 mb-4 group">
             <div className="relative w-12 h-12 flex-shrink-0 group-hover:scale-105 transition-transform">
@@ -123,48 +131,47 @@ function LoginForm() {
             </span>
           </Link>
           <h2 className="text-3xl font-extrabold text-heading">
-            Sign in to your account
+            {isAdminTab ? "Admin Portal Sign In" : "Student Portal Sign In"}
           </h2>
           <p className="mt-2 text-sm text-body">
-            Access your courses, offline batches, and enterprise IT projects
+            {isAdminTab
+              ? "Authenticate with your RESDA administrator credentials"
+              : "Sign in to access your courses, schedule, and certificates"}
           </p>
         </div>
 
-        {/* Quick Demo Access Bar */}
-        <div className="p-4 bg-primary-50 rounded-2xl border border-primary-100 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-primary" /> Instant 1-Click Demo Logins
-            </p>
-            <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-emerald-600" /> Active Preview
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleQuickLogin("STUDENT")}
-              className="px-3 py-2.5 text-xs font-bold bg-white text-heading hover:text-primary rounded-xl border border-border shadow-sm hover:border-primary transition-all flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-50 cursor-pointer"
-            >
-              <GraduationCap className="w-4 h-4 text-primary" /> Student Portal
-            </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleQuickLogin("ADMIN")}
-              className="px-3 py-2.5 text-xs font-bold bg-white text-heading hover:text-primary rounded-xl border border-border shadow-sm hover:border-primary transition-all flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-50 cursor-pointer"
-            >
-              <ShieldCheck className="w-4 h-4 text-primary" /> Admin Panel
-            </button>
-          </div>
+        {/* Dynamic Role Portal Switcher */}
+        <div className="grid grid-cols-2 gap-2 p-1.5 bg-slate-100 rounded-2xl border border-border">
+          <button
+            type="button"
+            onClick={() => handlePortalChange("STUDENT")}
+            className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              !isAdminTab
+                ? "bg-white text-primary shadow-sm border border-primary/20"
+                : "text-body hover:text-heading"
+            }`}
+          >
+            <GraduationCap className="w-4 h-4" />
+            <span>Student Sign In</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handlePortalChange("ADMIN")}
+            className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              isAdminTab
+                ? "bg-slate-900 text-accent shadow-sm border border-slate-800"
+                : "text-body hover:text-heading"
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>Admin Sign In</span>
+          </button>
         </div>
 
         <div className="bg-white p-8 rounded-3xl shadow-xl shadow-primary/5 border border-border">
           {error && (
-            <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3 text-amber-800 text-xs leading-relaxed">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-600" />
+            <div className="mb-6 p-4 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-3 text-rose-800 text-xs leading-relaxed">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-rose-600" />
               <span>{error}</span>
             </div>
           )}
@@ -172,16 +179,17 @@ function LoginForm() {
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label className="block text-sm font-semibold text-heading mb-1.5">
-                Email address
+                {isAdminTab ? "Administrator Email" : "Email address"}
               </label>
               <div className="relative">
                 <Mail className="w-5 h-5 text-body absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="email"
                   required
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@domain.com"
+                  placeholder={isAdminTab ? "admin@resda.org" : "student@domain.com"}
                   className="w-full pl-11 pr-4 py-3 rounded-xl border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all text-sm bg-white"
                 />
               </div>
@@ -192,21 +200,16 @@ function LoginForm() {
                 <label className="block text-sm font-semibold text-heading">
                   Password
                 </label>
-                <a
-                  href="#"
-                  className="text-xs text-primary font-medium hover:underline"
-                >
-                  Forgot password?
-                </a>
               </div>
               <div className="relative">
                 <Lock className="w-5 h-5 text-body absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type={showPassword ? "text" : "password"}
                   required
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder="Enter your password"
                   className="w-full pl-11 pr-11 py-3 rounded-xl border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all text-sm bg-white"
                 />
                 <button
@@ -226,13 +229,19 @@ function LoginForm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 px-4 bg-primary hover:bg-primary-dark text-white font-semibold rounded-xl shadow-lg shadow-primary/25 hover:shadow-primary/40 transition-all flex items-center justify-center gap-2 group disabled:opacity-70 cursor-pointer"
+              className={`w-full py-3.5 px-4 font-semibold rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 group disabled:opacity-70 cursor-pointer ${
+                isAdminTab
+                  ? "bg-slate-900 hover:bg-slate-800 text-accent shadow-slate-900/20"
+                  : "bg-primary hover:bg-primary-dark text-white shadow-primary/25 hover:shadow-primary/40"
+              }`}
             >
               {loading ? (
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               ) : (
                 <>
-                  <span>Sign in</span>
+                  <span>
+                    {isAdminTab ? "Sign in to Admin Panel" : "Sign in to Student Portal"}
+                  </span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                 </>
               )}

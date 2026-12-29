@@ -4,6 +4,7 @@ import {
   getAllCourses,
   createNewCourse,
   toggleCoursePublish,
+  updateCourseBatchAndSeats,
   deleteCourseById,
 } from "@/lib/courses-store";
 
@@ -43,7 +44,27 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { title, category, mode, price, originalPrice, duration, instructor, description, level } = body;
+    const {
+      title,
+      category,
+      mode,
+      price,
+      originalPrice,
+      duration,
+      instructor,
+      tagline,
+      description,
+      level,
+      schedule,
+      nextBatch,
+      seatsLeft,
+      outcomes,
+      highlights,
+      toolsLearned,
+      prerequisites,
+      capstoneProjects,
+      modules,
+    } = body;
 
     if (!title || !category || !price) {
       return NextResponse.json(
@@ -60,8 +81,18 @@ export async function POST(req: Request) {
       originalPrice: originalPrice ? parseFloat(originalPrice) : undefined,
       duration: duration || "4 Months",
       instructor: instructor || "RESDA Senior Mentor",
+      tagline,
       description,
       level,
+      schedule,
+      nextBatch,
+      seatsLeft: seatsLeft !== undefined && seatsLeft !== "" ? Number(seatsLeft) : undefined,
+      outcomes,
+      highlights,
+      toolsLearned,
+      prerequisites,
+      capstoneProjects,
+      modules,
     });
 
     return NextResponse.json({ message: "Course created successfully", course }, { status: 201 });
@@ -74,14 +105,28 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const body = await req.json();
-    const { id, action } = body;
-    if (!id) {
-      return NextResponse.json({ error: "Course ID is required" }, { status: 400 });
+    const { id, slug, action, nextBatch, schedule, seatsLeft } = body;
+    const target = id || slug;
+    if (!target) {
+      return NextResponse.json({ error: "Course ID or slug is required" }, { status: 400 });
     }
 
     if (action === "togglePublish") {
-      const isPublished = await toggleCoursePublish(id);
+      const isPublished = await toggleCoursePublish(target);
       return NextResponse.json({ success: true, isPublished });
+    }
+
+    if (action === "updateBatch") {
+      const updated = updateCourseBatchAndSeats(target, {
+        nextBatch,
+        schedule,
+        seatsLeft:
+          seatsLeft !== undefined && seatsLeft !== "" ? Number(seatsLeft) : undefined,
+      });
+      if (!updated) {
+        return NextResponse.json({ error: "Course not found" }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, ...updated });
     }
 
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });

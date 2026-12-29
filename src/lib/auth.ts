@@ -1,8 +1,14 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
-import { prisma } from "@/lib/prisma";
-import bcrypt from "bcryptjs";
+import { verifyUserCredentials } from "@/lib/users-store";
+
+class AuthCredentialError extends CredentialsSignin {
+  constructor(code: string) {
+    super();
+    this.code = code;
+  }
+}
 
 // Ensure AUTH_SECRET is always populated even without explicit Vercel environment variables
 if (!process.env.AUTH_SECRET) {
@@ -22,77 +28,47 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
   );
 }
 
-// Credentials Provider with Demo & Database authentication
+// Dynamic Credentials Provider backed by Prisma + User Store
 providers.push(
   Credentials({
     name: "credentials",
     credentials: {
       email: { label: "Email", type: "email" },
       password: { label: "Password", type: "password" },
+      loginPortal: { label: "Portal", type: "text" },
     },
     async authorize(credentials) {
       if (!credentials?.email || !credentials?.password) {
-        throw new Error("Email and password are required");
+        throw new AuthCredentialError("MISSING_FIELDS");
       }
 
       const email = (credentials.email as string).trim().toLowerCase();
       const password = credentials.password as string;
+      const loginPortal = ((credentials.loginPortal as string) || "").toUpperCase();
 
-      // 1. Built-in Demo Accounts (Instant access even without MongoDB online)
-      if (email === "student@resda.org" && (password === "Password123!" || password === "password")) {
-        return {
-          id: "demo-student-001",
-          name: "Tanvir Ahmed",
-          email: "student@resda.org",
-          role: "STUDENT",
-        };
+      const result = await verifyUserCredentials(email, password);
+      if (!result.ok) {
+        if (result.error.toLowerCase().includes("suspended")) {
+          throw new AuthCredentialError("ACCOUNT_SUSPENDED");
+        }
+        throw new AuthCredentialError("INVALID_CREDENTIALS");
       }
 
-      if (email === "admin@resda.org" && (password === "Password123!" || password === "password")) {
-        return {
-          id: "demo-admin-001",
-          name: "System Administrator",
-          email: "admin@resda.org",
-          role: "ADMIN",
-        };
+      if (loginPortal === "ADMIN" && result.user.role !== "ADMIN") {
+        throw new AuthCredentialError("ADMIN_ROLE_REQUIRED");
       }
 
-      // 2. Query Database for registered users
-      try {
-        const user = await prisma.user.findUnique({
-          where: { email },
-        });
-
-        if (!user || !user.hashedPassword) {
-          throw new Error("Invalid email or password");
-        }
-
-        const isPasswordValid = await bcrypt.compare(password, user.hashedPassword);
-
-        if (!isPasswordValid) {
-          throw new Error("Invalid email or password");
-        }
-
-        if (!user.isActive) {
-          throw new Error("Account is temporarily disabled. Please contact RESDA support.");
-        }
-
-        return {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          image: user.image,
-          role: user.role,
-        };
-      } catch (dbError: unknown) {
-        // If it's our own thrown validation error, rethrow it
-        if (dbError instanceof Error && dbError.message === "Invalid email or password") {
-          throw dbError;
-        }
-
-        console.warn("Database query skipped or unreachable:", dbError);
-        throw new Error("Database connection is offline. Please use the instant preview accounts (student@resda.org or admin@resda.org with Password123!)");
+      if (loginPortal === "STUDENT" && result.user.role === "ADMIN") {
+        throw new AuthCredentialError("USE_ADMIN_PORTAL");
       }
+
+      return {
+        id: result.user.id,
+        name: result.user.name,
+        email: result.user.email,
+        image: result.user.image,
+        role: result.user.role,
+      };
     },
   })
 );

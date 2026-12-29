@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useSession } from "next-auth/react";
 import { User, Mail, Phone, MapPin, Save, Lock, CheckCircle2 } from "lucide-react";
 
 export default function StudentProfilePage() {
-  const [name, setName] = useState("Tanvir Ahmed");
-  const [email] = useState("student@resda.org");
+  const { data: session } = useSession();
+  const [name, setName] = useState("Student");
+  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("+880 1700-123456");
   const [location, setLocation] = useState("Dhaka, Bangladesh");
   const [bio, setBio] = useState(
@@ -17,17 +19,22 @@ export default function StudentProfilePage() {
   const [newPassword, setNewPassword] = useState("");
 
   useEffect(() => {
+    if (session?.user?.name) setName(session.user.name);
+    if (session?.user?.email) setEmail(session.user.email);
+  }, [session?.user?.name, session?.user?.email]);
+
+  useEffect(() => {
     try {
       const stored = localStorage.getItem("resda_student_profile");
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (parsed.name) setName(parsed.name);
+        if (parsed.name && !session?.user?.name) setName(parsed.name);
         if (parsed.phone) setPhone(parsed.phone);
         if (parsed.location) setLocation(parsed.location);
         if (parsed.bio) setBio(parsed.bio);
       }
     } catch {}
-  }, []);
+  }, [session?.user?.name]);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();

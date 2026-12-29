@@ -3,26 +3,24 @@ import { NextResponse } from "next/server";
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;
-  const isLoggedIn = !!req.auth;
+  const isLoggedIn = !!req.auth?.user;
   const userRole = req.auth?.user?.role;
-  const demoRole = req.cookies.get("resda_demo_session")?.value; // "student" | "admin"
 
-  const hasStudentAccess = isLoggedIn || demoRole === "student" || demoRole === "admin";
-  const hasAdminAccess = userRole === "ADMIN" || demoRole === "admin";
+  const isAdmin = isLoggedIn && userRole === "ADMIN";
 
-  // Protected dashboard routes — require login or demo mode
+  // Protected dashboard routes — require authenticated session
   if (pathname.startsWith("/dashboard")) {
-    if (!hasStudentAccess) {
+    if (!isLoggedIn) {
       const loginUrl = new URL("/login", req.nextUrl.origin);
       loginUrl.searchParams.set("callbackUrl", pathname);
       return NextResponse.redirect(loginUrl);
     }
   }
 
-  // Admin routes — require ADMIN role or demo admin
+  // Admin routes — require authenticated session with ADMIN role
   if (pathname.startsWith("/admin")) {
-    if (!hasAdminAccess) {
-      if (!hasStudentAccess) {
+    if (!isAdmin) {
+      if (!isLoggedIn) {
         const loginUrl = new URL("/login", req.nextUrl.origin);
         loginUrl.searchParams.set("callbackUrl", pathname);
         return NextResponse.redirect(loginUrl);
@@ -31,12 +29,12 @@ export default auth((req) => {
     }
   }
 
-  // Redirect logged-in or demo users away from auth pages
+  // Redirect already authenticated users away from login/register
   if (pathname === "/login" || pathname === "/register") {
-    if (hasAdminAccess) {
+    if (isAdmin) {
       return NextResponse.redirect(new URL("/admin", req.nextUrl.origin));
     }
-    if (hasStudentAccess) {
+    if (isLoggedIn) {
       return NextResponse.redirect(new URL("/dashboard", req.nextUrl.origin));
     }
   }

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   Clock,
   BookOpen,
@@ -31,16 +31,29 @@ import { getCourseBySlug, DetailedCourse } from "@/lib/courses-data";
 
 function CourseDetailContent() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const slug = (params?.slug as string) || "full-stack-web-dev";
   const [course, setCourse] = useState<DetailedCourse>(() => {
     return getCourseBySlug(slug) || getCourseBySlug("full-stack-web-dev")!;
   });
 
+  // Syllabus accordion state
+  const [openModuleIndex, setOpenModuleIndex] = useState<number | null>(0);
+
+  // Enrollment & Payment Modal
+  const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get("enroll") === "true") {
+      setIsEnrollModalOpen(true);
+    }
+  }, [searchParams]);
+
   useEffect(() => {
     let isMounted = true;
     async function fetchCourseDetails() {
       try {
-        const res = await fetch(`/api/courses/${slug}`);
+        const res = await fetch(`/api/courses/${slug}`, { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           if (isMounted && data && data.title) {
@@ -57,11 +70,7 @@ function CourseDetailContent() {
     };
   }, [slug]);
 
-  // Syllabus accordion state
-  const [openModuleIndex, setOpenModuleIndex] = useState<number | null>(0);
-
-  // Enrollment & Payment Modal
-  const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
+  // Payment & enrollment form state
   const [paymentOption, setPaymentOption] = useState<"full" | "installment">("full");
   const [paymentMethod, setPaymentMethod] = useState<"bkash" | "nagad" | "card" | "offline">("bkash");
   const [formData, setFormData] = useState({
@@ -270,8 +279,16 @@ function CourseDetailContent() {
                   <span className="flex items-center gap-1.5 text-heading font-medium">
                     <Users className="w-3.5 h-3.5 text-primary" /> Seat Availability:
                   </span>
-                  <span className="font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded">
-                    Only {course.seatsLeft} seats left!
+                  <span
+                    className={`font-bold px-2 py-0.5 rounded ${
+                      course.seatsLeft > 0
+                        ? "text-amber-600 bg-amber-50"
+                        : "text-rose-700 bg-rose-50"
+                    }`}
+                  >
+                    {course.seatsLeft > 0
+                      ? `Only ${course.seatsLeft} seats left!`
+                      : "Batch Full (0 seats left)"}
                   </span>
                 </div>
               </div>

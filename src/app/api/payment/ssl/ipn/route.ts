@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { validateSSLPayment } from "@/lib/sslcommerz";
 import { updatePaymentRecord, getPaymentRecord } from "@/lib/payments-store";
+import { enrollStudentInCourse } from "@/lib/enrollments-store";
 
 export async function POST(req: Request) {
   try {
@@ -28,6 +29,22 @@ export async function POST(req: Request) {
         paymentMethod: card_type || "SSLCOMMERZ",
         bankTranId: bank_tran_id,
       });
+
+      if (existing?.courseSlug) {
+        await enrollStudentInCourse({
+          userId:
+            existing.userId ||
+            existing.customerEmail ||
+            existing.customerPhone ||
+            `pay-${tran_id}`,
+          userName: existing.customerName || "Tanvir Ahmed",
+          courseId: existing.courseSlug,
+          courseSlug: existing.courseSlug,
+          title: existing.courseTitle || existing.courseSlug,
+          category: "Live Program",
+          batch: "Admissions Cohort 2026",
+        });
+      }
 
       return NextResponse.json({ message: "IPN processed successfully", tran_id });
     } else {

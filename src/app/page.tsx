@@ -83,6 +83,7 @@ function AnimatedCounter({
 // Course Data
 interface Course {
   id: string;
+  href: string;
   title: string;
   category: string;
   categoryType: "all" | "web" | "python" | "mobile" | "security" | "marketing";
@@ -102,6 +103,7 @@ interface Course {
 const coursesData: Course[] = [
   {
     id: "web-dev",
+    href: "/courses/full-stack-web-dev?enroll=true",
     title: "Full-Stack Web Development (MERN & Next.js)",
     category: "Web Development",
     categoryType: "web",
@@ -120,6 +122,7 @@ const coursesData: Course[] = [
   },
   {
     id: "python-prog",
+    href: "/courses/python-programming?enroll=true",
     title: "Python Programming & Practical Automation",
     category: "Python Programming",
     categoryType: "python",
@@ -138,6 +141,7 @@ const coursesData: Course[] = [
   },
   {
     id: "data-science",
+    href: "/courses/data-science-ml?enroll=true",
     title: "Data Science & Machine Learning with Python",
     category: "Data Science",
     categoryType: "python",
@@ -156,6 +160,7 @@ const coursesData: Course[] = [
   },
   {
     id: "mobile-dev",
+    href: "/courses/flutter-mobile-dev?enroll=true",
     title: "Mobile App Development (Flutter & React Native)",
     category: "Mobile App Dev",
     categoryType: "mobile",
@@ -174,6 +179,7 @@ const coursesData: Course[] = [
   },
   {
     id: "cyber-security",
+    href: "/courses/cybersecurity-fundamentals?enroll=true",
     title: "Cyber Security & Ethical Hacking Mastery",
     category: "Cyber Security",
     categoryType: "security",
@@ -192,6 +198,7 @@ const coursesData: Course[] = [
   },
   {
     id: "digital-marketing",
+    href: "/courses?search=Digital%20Marketing",
     title: "Advanced Digital Marketing & Performance SEO",
     category: "Digital Marketing",
     categoryType: "marketing",
@@ -216,23 +223,50 @@ export default function HomePage() {
   const [newsletterStatus, setNewsletterStatus] = useState<
     "idle" | "loading" | "success" | "error"
   >("idle");
+  const [newsletterMessage, setNewsletterMessage] = useState("");
 
   const filteredCourses =
     activeCourseTab === "all"
       ? coursesData
       : coursesData.filter((c) => c.categoryType === activeCourseTab);
 
-  const handleNewsletterSubmit = (e: React.FormEvent) => {
+  const handleNewsletterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newsletterEmail || !newsletterEmail.includes("@")) {
+    const trimmed = newsletterEmail.trim();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
       setNewsletterStatus("error");
+      setNewsletterMessage("Please enter a valid email address.");
       return;
     }
+
     setNewsletterStatus("loading");
-    setTimeout(() => {
-      setNewsletterStatus("success");
-      setNewsletterEmail("");
-    }, 800);
+    setNewsletterMessage("");
+    try {
+      const res = await fetch("/api/newsletter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: trimmed,
+          source: "Homepage Newsletter",
+        }),
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        setNewsletterStatus("success");
+        setNewsletterMessage(
+          data.message ||
+            "Thank you for subscribing! Check your inbox for free tech resources."
+        );
+        setNewsletterEmail("");
+      } else {
+        setNewsletterStatus("error");
+        setNewsletterMessage(data.error || "Please enter a valid email address.");
+      }
+    } catch {
+      setNewsletterStatus("error");
+      setNewsletterMessage("Unable to connect right now. Please try again.");
+    }
   };
 
   return (
@@ -725,7 +759,7 @@ export default function HomePage() {
                         </div>
 
                         <Link
-                          href="/contact"
+                          href={course.href}
                           className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-dark text-white text-sm font-bold shadow-md shadow-primary/20 hover:shadow-primary/30 transition-all duration-200"
                         >
                           <span>Enroll Now</span>
@@ -1407,15 +1441,15 @@ export default function HomePage() {
               <div className="mt-4 p-3 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-sm font-semibold flex items-center justify-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400 font-bold" />
                 <span>
-                  Thank you for subscribing! Check your inbox for free tech
-                  resources.
+                  {newsletterMessage ||
+                    "Thank you for subscribing! Check your inbox for free tech resources."}
                 </span>
               </div>
             )}
 
             {newsletterStatus === "error" && (
               <div className="mt-4 p-3 rounded-xl bg-red-500/20 border border-red-400/40 text-red-200 text-sm font-medium">
-                Please enter a valid email address.
+                {newsletterMessage || "Please enter a valid email address."}
               </div>
             )}
 

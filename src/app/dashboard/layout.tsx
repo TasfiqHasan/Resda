@@ -18,7 +18,7 @@ import {
   Award,
   ChevronRight,
 } from "lucide-react";
-import { signOut } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 
 const studentNav = [
   { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
@@ -31,6 +31,18 @@ const studentNav = [
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { data: session } = useSession();
+
+  const userName = session?.user?.name || "Student";
+  const userEmail = session?.user?.email || "Active Account";
+  const userRole = session?.user?.role || "STUDENT";
+  const initials =
+    userName
+      .split(" ")
+      .map((w) => w[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "ST";
 
   // For LMS classroom viewer, render full-screen theater mode without outer sidebar & dashboard header
   if (pathname?.startsWith("/dashboard/learn")) {
@@ -108,20 +120,19 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
           {/* Student Profile snippet & Logout */}
           <div className="p-4 border-t border-border space-y-3">
             <div className="flex items-center gap-3 p-2.5 rounded-xl bg-primary-50/50">
-              <div className="w-10 h-10 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-sm border border-primary/20">
-                TA
+              <div className="w-10 h-10 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-sm border border-primary/20 shrink-0">
+                {initials}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-heading truncate">Tanvir Ahmed</p>
-                <p className="text-[10px] text-body truncate">Student • Batch WD-48</p>
+                <p className="text-xs font-semibold text-heading truncate">{userName}</p>
+                <p className="text-[10px] text-body truncate">
+                  {userRole} • {userEmail}
+                </p>
               </div>
             </div>
 
             <button
-              onClick={() => {
-                document.cookie = "resda_demo_session=; path=/; max-age=0";
-                signOut({ callbackUrl: "/login" });
-              }}
+              onClick={() => signOut({ callbackUrl: "/login" })}
               className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />

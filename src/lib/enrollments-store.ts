@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { decrementCourseSeat, getDetailedCourseBySlug } from "@/lib/courses-store";
 
 export interface StoredEnrollment {
   id: string;
@@ -201,35 +202,48 @@ export async function enrollStudentInCourse(data: {
   batch?: string;
   instructor?: string;
 }): Promise<StoredEnrollment> {
+  const targetUserName = (data.userName || "Tanvir Ahmed").trim();
+  const targetUserId = data.userId || "demo-student-001";
+  const targetSlugLower = (data.courseSlug || data.courseId).toLowerCase();
+
   const existing = memoryEnrollments.find(
-    (e) => e.courseSlug === data.courseSlug || e.courseId === data.courseId
+    (e) =>
+      (e.courseSlug.toLowerCase() === targetSlugLower ||
+        e.courseId.toLowerCase() === targetSlugLower) &&
+      e.userId === targetUserId &&
+      e.userName.toLowerCase() === targetUserName.toLowerCase()
   );
   if (existing) {
     return existing;
   }
 
+  const detailedCourse = getDetailedCourseBySlug(data.courseSlug || data.courseId);
+
   const newEnrollment: StoredEnrollment = {
-    id: `enr-${Date.now()}`,
-    userId: data.userId || "demo-student-001",
-    userName: data.userName || "Tanvir Ahmed",
+    id: `enr-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    userId: targetUserId,
+    userName: targetUserName,
     courseId: data.courseId,
     courseSlug: data.courseSlug,
     title: data.title,
     category: data.category,
-    mode: data.mode || "Online Live",
-    batch: data.batch || "Admissions Batch 2026",
-    instructor: data.instructor || "RESDA Technical Mentor",
+    mode: data.mode || detailedCourse?.mode || "Online Live",
+    batch: data.batch || detailedCourse?.nextBatch || "Admissions Batch 2026",
+    instructor: data.instructor || detailedCourse?.instructor?.name || "RESDA Technical Mentor",
     progress: 0,
     lessonsCompleted: 0,
-    totalLessons: 36,
+    totalLessons: detailedCourse?.lessonsCount || 36,
     status: "IN_PROGRESS",
-    nextClass: "Next Batch Launch • Sunday 8:00 PM",
+    nextClass: detailedCourse?.schedule || "Next Batch Launch • Sunday 8:00 PM",
     hasCertificate: false,
     enrolledAt: new Date().toISOString(),
     completedLessonMap: {},
   };
 
   memoryEnrollments.unshift(newEnrollment);
+
+  // Decrease remaining available seats and increment enrolled student count
+  await decrementCourseSeat(data.courseSlug || data.courseId);
 
   try {
     await prisma.enrollment.create({

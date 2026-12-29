@@ -5,7 +5,7 @@ import {
   enrollStudentInCourse,
   getStudentCertificates,
 } from "@/lib/enrollments-store";
-import { getCourseBySlug } from "@/lib/courses-data";
+import { getDetailedCourseBySlug } from "@/lib/courses-store";
 
 // GET /api/enrollments — List current enrollments
 export async function GET(req: Request) {
@@ -41,22 +41,31 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "courseSlug or courseId is required" }, { status: 400 });
     }
 
-    const detailed = getCourseBySlug(targetSlug);
+    const detailed = getDetailedCourseBySlug(targetSlug);
+    const resolvedName = (studentName || "Tanvir Ahmed").trim();
+    const resolvedUserId =
+      userId || (resolvedName === "Tanvir Ahmed" ? "demo-student-001" : `stu-${Date.now()}`);
 
     const enrollment = await enrollStudentInCourse({
-      userId: userId || "demo-student-001",
-      userName: studentName || "Tanvir Ahmed",
+      userId: resolvedUserId,
+      userName: resolvedName,
       courseId: detailed?.id || targetSlug,
-      courseSlug: targetSlug,
+      courseSlug: detailed?.slug || targetSlug,
       title: title || detailed?.title || targetSlug,
       category: category || detailed?.category || "Technology",
       mode: mode || detailed?.mode || "Online Live",
-      batch: batch || "Batch WD-48",
+      batch: batch || detailed?.nextBatch || "Batch WD-48",
       instructor: instructor || detailed?.instructor?.name || "Senior Mentor",
     });
 
+    const refreshedCourse = getDetailedCourseBySlug(detailed?.slug || targetSlug);
+
     return NextResponse.json(
-      { message: `Successfully enrolled in ${enrollment.title}`, enrollment },
+      {
+        message: `Successfully enrolled in ${enrollment.title}`,
+        enrollment,
+        seatsLeft: refreshedCourse?.seatsLeft ?? null,
+      },
       { status: 201 }
     );
   } catch (error) {

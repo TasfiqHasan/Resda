@@ -40,10 +40,14 @@ export async function POST(req: Request) {
         cardBrand: card_brand || validation.card_brand,
       });
 
-      // Update in-memory enrollment store for instant student portal visibility
+      // Update in-memory enrollment store for instant student portal visibility & decrement seat
       if (existing?.courseSlug) {
-        enrollStudentInCourse({
-          userId: existing.userId || "demo-student-001",
+        await enrollStudentInCourse({
+          userId:
+            existing.userId ||
+            existing.customerEmail ||
+            existing.customerPhone ||
+            `pay-${tran_id}`,
           userName: existing.customerName || "Tanvir Ahmed",
           courseId: existing.courseSlug,
           courseSlug: existing.courseSlug,

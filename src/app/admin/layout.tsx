@@ -19,7 +19,7 @@ import {
   ChevronRight,
   ExternalLink,
 } from "lucide-react";
-import { signOut } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 
 const adminNav = [
   { name: "Admin Overview", href: "/admin", icon: LayoutDashboard },
@@ -32,6 +32,17 @@ const adminNav = [
 function AdminContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { data: session } = useSession();
+
+  const adminName = session?.user?.name || "System Admin";
+  const adminEmail = session?.user?.email || "admin@resda.org";
+  const adminInitials =
+    adminName
+      .split(" ")
+      .map((w) => w[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "AD";
 
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 flex">
@@ -104,22 +115,19 @@ function AdminContent({ children }: { children: React.ReactNode }) {
           {/* Admin user info & Logout */}
           <div className="p-4 border-t border-slate-800 space-y-3">
             <div className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-900 border border-slate-800">
-              <div className="w-9 h-9 rounded-full bg-accent/20 text-accent font-bold flex items-center justify-center text-xs border border-accent/30">
-                AD
+              <div className="w-9 h-9 rounded-full bg-accent/20 text-accent font-bold flex items-center justify-center text-xs border border-accent/30 shrink-0">
+                {adminInitials}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-bold text-white truncate flex items-center gap-1">
-                  System Admin <ShieldCheck className="w-3.5 h-3.5 text-accent" />
+                  {adminName} <ShieldCheck className="w-3.5 h-3.5 text-accent shrink-0" />
                 </p>
-                <p className="text-[10px] text-slate-400 truncate">admin@resda.org</p>
+                <p className="text-[10px] text-slate-400 truncate">{adminEmail}</p>
               </div>
             </div>
 
             <button
-              onClick={() => {
-                document.cookie = "resda_demo_session=; path=/; max-age=0";
-                signOut({ callbackUrl: "/login" });
-              }}
+              onClick={() => signOut({ callbackUrl: "/login" })}
               className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-rose-400 hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
